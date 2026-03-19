@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Melon League 西工大日麻常规赛 - 登录验证</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Melon League 西工大日麻常规赛</h1>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, msg in messages %}
+                    <ul class="flash-messages flash-{{category}}">{{ msg }}</ul>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        <form method="post" class="form-group">
+            <!-- 新增昵称输入框 -->
+            <label for="nickname">昵称 <span style="color: #FF6B6B; font-weight: bold;">*</span></label>
+            <input type="text" id="nickname" name="nickname" placeholder="请输入昵称" required autocomplete="off">
+
+            <!-- 保留口令输入框 -->
+            <label for="password">入口口令 <span style="color: #FF6B6B; font-weight: bold;">*</span></label>
+            <input type="password" id="password" name="password" placeholder="输入口令" required>
+
+            <button type="submit" class="btn">登录</button>
+        </form>
+
+
+        <div style="text-align: center; margin-top: 1rem; font-size: 1.1rem;">
+            还没注册？<a href="{{ url_for('reg') }}" style="color: #165DFF; font-weight: 600; text-decoration: none;">点击注册</a>
+        </div>
+    </div>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

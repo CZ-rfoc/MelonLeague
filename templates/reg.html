@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>用户注册 - Melon League 西工大日麻常规赛</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>用户注册</h1>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, msg in messages %}
+                    <ul class="flash-messages flash-{{category}}">{{ msg }}</ul>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="post" enctype="multipart/form-data" class="manage-form">
+            <div class="manage-form-group">
+                <label>昵称 <span style="color: #FF6B6B; font-weight: bold;">*</span></label>
+                <!-- 预填从登录页传递的昵称 -->
+                <input type="text" name="nickname" required placeholder="请输入昵称" autocomplete="off" value="{{ pre_nickname }}">
+            </div>
+            <div class="manage-form-group">
+                <label>邀请码 <span style="color: #FF6B6B; font-weight: bold;">*</span></label>
+                <input type="text" name="invite_code" required placeholder="请输入邀请码" autocomplete="off">
+            </div>
+            <div class="manage-form-group">
+                <label>QQ号（可选，用于同步头像）</label>
+                <input type="text" name="qq_num" placeholder="请输入QQ号" autocomplete="off">
+            </div>
+            <div class="manage-form-group">
+                <label>上传头像（可选）</label>
+                <input type="file" name="avatar" accept="image/*">
+            </div>
+            <button type="submit" class="btn btn-success manage-btn">完成注册</button>
+        </form>
+
+        <!-- 修改登录跳转链接为根页面 -->
+        <div style="text-align: center; margin-top: 1rem; font-size: 1.1rem;">
+            已有账号？<a href="{{ url_for('index_verify') }}" style="color: #165DFF; font-weight: 600; text-decoration: none;">点击登录</a>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

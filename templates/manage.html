@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>管理端 - Melon League 西工大日麻常规赛</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        /* 管理端表单优化：增大输入框+优化布局 */
+        .manage-form {
+            background: #F8FBFF;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            margin: 1rem 0;
+            border: 1px solid #E8F3FF;
+        }
+        .manage-form-group {
+            margin-bottom: 1.2rem;
+        }
+        .manage-form label {
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+            color: #0E42C1;
+            font-weight: 600;
+        }
+        .manage-form input,
+        .manage-form select {
+            height: 3.2rem;
+            font-size: 1.1rem;
+            padding: 0 1rem;
+            border-radius: 0.8rem;
+            border: 1px solid #D1E9FF;
+            background: #fff;
+        }
+        .inline-form {
+            padding: 1rem;
+            background: #F8FBFF;
+            border-radius: 0.8rem;
+        }
+        .inline-form input,
+        .inline-form select {
+            height: 2.8rem;
+            font-size: 1rem;
+            padding: 0 0.8rem;
+            border-radius: 0.6rem;
+            width: 100%;
+            margin-bottom: 0.5rem;
+        }
+        .manage-btn {
+            height: 3rem;
+            font-size: 1.1rem;
+            border-radius: 0.8rem;
+            margin-top: 0.5rem;
+        }
+        .table-box table {
+            min-width: 800px; /* 微调表格最小宽度，适配素点/PT信息 */
+        }
+        .table-box th,
+        .table-box td {
+            padding: 0.8rem 0.5rem; /* 调整内边距，适配多内容 */
+            font-size: 1rem;
+            white-space: nowrap; /* 禁止内容换行，保持一行展示 */
+        }
+        /* 对局记录PT展示：紧凑样式，复用主题颜色 */
+        .game-pt {
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>系统管理端</h1>
+        <p style="text-align:center; color:#dc3545; font-weight:bold;">警告：操作不可逆，请谨慎操作！</p>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, msg in messages %}
+                    <ul class="flash-messages flash-{{category}}">{{ msg }}</ul>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- 第一部分：用户管理（添加/修改/删除）- 无任何修改 -->
+        <h2>用户管理</h2>
+        <form method="post" enctype="multipart/form-data" class="manage-form">
+            <h3>添加新用户</h3>
+            <input type="hidden" name="action" value="add_user">
+            <div class="flex flex-wrap" style="gap: 1.2rem;">
+                <div class="manage-form-group" style="width: 48%;">
+                    <label>昵称（主键）</label>
+                    <input type="text" name="nickname" required>
+                </div>
+                <div class="manage-form-group" style="width: 48%;">
+                    <label>积分数量</label>
+                    <input type="number" name="melon_count" value="0" min="0">
+                </div>
+                <div class="manage-form-group" style="width: 48%;">
+                    <label>段位</label>
+                    <select name="dan">
+                        {% for dan in DAN_ORDER %}
+                            <option value="{{ dan }}">{{ dan }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="manage-form-group" style="width: 48%;">
+                    <label>升段条件</label>
+                    <input type="number" name="promote_cond" value="100" step="0.1">
+                </div>
+                <div class="manage-form-group" style="width: 48%;">
+                    <label>段内PT</label>
+                    <input type="number" name="dan_pt" value="50" step="0.1">
+                </div>
+                <div class="manage-form-group" style="width: 48%;">
+                    <label>活动状态</label>
+                    <select name="active">
+                        <option value="True">开启</option>
+                        <option value="False">关闭</option>
+                    </select>
+                </div>
+            </div>
+            <div class="manage-form-group">
+                <label>上传头像</label>
+                <input type="file" name="avatar" accept="image/png,image/jpg,image/jpeg">
+            </div>
+            <button type="submit" class="btn btn-success manage-btn">添加用户</button>
+        </form>
+
+        <div class="table-box">
+            <table>
+                <tr>
+                    <th>头像</th>
+                    <th>昵称</th>
+                    <th>积分</th>
+                    <th>段位</th>
+                    <th>升段条件</th>
+                    <th>段内PT</th>
+                    <th>活动状态</th>
+                    <th>操作</th>
+                </tr>
+                {% for user in all_users %}
+                    <tr>
+                        <td>
+                            <img src="{{ url_for('static', filename='uploads/' + user.avatar) if user.avatar != 'default_icon.png' else url_for('static', filename='default_icon.png') }}" alt="{{ user.nickname }}" class="avatar-sm">
+                        </td>
+                        <td>{{ user.nickname }}</td>
+                        <td>{{ user.melon_count }}</td>
+                        <td>{{ user.dan }}</td>
+                        <td>{{ user.promote_cond }}</td>
+                        <td>{{ user.dan_pt }}</td>
+                        <td>{{ '开启' if user.active else '关闭' }}</td>
+                        <td>
+                            <button type="button" class="btn btn-sm" onclick="document.getElementById('edit-form-{{ user.nickname }}').style.display='table-row'">修改</button>
+                            <form method="post" style="display:inline;">
+                                <input type="hidden" name="action" value="del_user">
+                                <input type="hidden" name="nickname" value="{{ user.nickname }}">
+                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('确定删除该用户？')">删除</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <tr id="edit-form-{{ user.nickname }}" style="display:none;">
+                        <td colspan="8">
+                            <form method="post" enctype="multipart/form-data" class="inline-form">
+                                <input type="hidden" name="action" value="edit_user">
+                                <input type="hidden" name="nickname" value="{{ user.nickname }}">
+                                <div class="flex flex-wrap" style="gap: 0.8rem;">
+                                    <div style="width: 16%;">
+                                        <label>积分</label>
+                                        <input type="number" name="melon_count" value="{{ user.melon_count }}" min="0">
+                                    </div>
+                                    <div style="width: 16%;">
+                                        <label>段位</label>
+                                        <select name="dan">
+                                            {% for dan in DAN_ORDER %}
+                                                <option value="{{ dan }}" {% if dan == user.dan %}selected{% endif %}>{{ dan }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div style="width: 16%;">
+                                        <label>升段条件</label>
+                                        <input type="number" name="promote_cond" value="{{ user.promote_cond }}" step="0.1">
+                                    </div>
+                                    <div style="width: 16%;">
+                                        <label>段内PT</label>
+                                        <input type="number" name="dan_pt" value="{{ user.dan_pt }}" step="0.1">
+                                    </div>
+                                    <div style="width: 16%;">
+                                        <label>活动状态</label>
+                                        <select name="active">
+                                            <option value="True" {% if user.active %}selected{% endif %}>开启</option>
+                                            <option value="False" {% if not user.active %}selected{% endif %}>关闭</option>
+                                        </select>
+                                    </div>
+                                    <div style="width: 16%;">
+                                        <label>头像</label>
+                                        <input type="file" name="avatar" accept="image/png,image/jpg,image/jpeg">
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-success" style="width: 100%; margin-top: 0.8rem;">保存修改</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        <!-- 第二部分：对局记录管理 - 核心修改：添加素点+本局PT展示 -->
+        <h2>对局记录管理</h2>
+        <div class="table-box">
+            <table>
+                <tr>
+                    <th>对局时间（北京时间）</th>
+                    <th>玩家1</th>
+                    <th>玩家2</th>
+                    <th>玩家3</th>
+                    <th>玩家4</th>
+                    <th>操作</th>
+                </tr>
+                {% for record in all_records %}
+                    <tr>
+                        <td>{{ record.game_time.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <!-- 玩家1：昵称(名次位/素点/PT)，PT正负颜色标注 -->
+                        <td>
+                            {{ record.u1_nickname }}<br>
+                            ({{ record.u1_rank }}位/{{ record.u1_score }}/<span class="game-pt {% if record.u1_pt >=0 %}pt-red{% else %}pt-green{% endif %}">
+                                {{ '+' if record.u1_pt >=0 else '' }}{{ record.u1_pt }}
+                            </span>)
+                        </td>
+                        <!-- 玩家2：同玩家1格式 -->
+                        <td>
+                            {{ record.u2_nickname }}<br>
+                            ({{ record.u2_rank }}位/{{ record.u2_score }}/<span class="game-pt {% if record.u2_pt >=0 %}pt-red{% else %}pt-green{% endif %}">
+                                {{ '+' if record.u2_pt >=0 else '' }}{{ record.u2_pt }}
+                            </span>)
+                        </td>
+                        <!-- 玩家3：同玩家1格式 -->
+                        <td>
+                            {{ record.u3_nickname }}<br>
+                            ({{ record.u3_rank }}位/{{ record.u3_score }}/<span class="game-pt {% if record.u3_pt >=0 %}pt-red{% else %}pt-green{% endif %}">
+                                {{ '+' if record.u3_pt >=0 else '' }}{{ record.u3_pt }}
+                            </span>)
+                        </td>
+                        <!-- 玩家4：同玩家1格式 -->
+                        <td>
+                            {{ record.u4_nickname }}<br>
+                            ({{ record.u4_rank }}位/{{ record.u4_score }}/<span class="game-pt {% if record.u4_pt >=0 %}pt-red{% else %}pt-green{% endif %}">
+                                {{ '+' if record.u4_pt >=0 else '' }}{{ record.u4_pt }}
+                            </span>)
+                        </td>
+                        <!-- 原有删除操作，无修改 -->
+                        <td>
+                            <form method="post" style="display:inline;">
+                                <input type="hidden" name="action" value="del_record">
+                                <input type="hidden" name="game_time" value="{{ record.game_time.strftime('%Y-%m-%d %H:%M:%S.%f') }}">
+                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('确定删除该对局记录？（不还原用户数据）')">删除</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        <!-- 底部按钮 - 无修改 -->
+        <a href="{{ url_for('main_index') }}" class="btn btn-secondary">返回首页</a>
+        <a href="{{ url_for('logout') }}" class="btn btn-danger">退出管理端</a>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

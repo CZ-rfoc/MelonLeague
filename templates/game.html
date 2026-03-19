@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>对局管理 - Melon League 西工大日麻常规赛</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>对局管理 - 录入分数</h1>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, msg in messages %}
+                    <ul class="flash-messages flash-{{category}}">{{ msg }}</ul>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- 活跃玩家列表（勾选4人） -->
+        <form method="post" id="game-form" class="form-group" action="{{ url_for('game_manage') }}">
+            <!-- 隐藏字段：存储当前对局ID -->
+            <input type="hidden" id="progress_id" name="progress_id" value="{{ current_progress.id if current_progress else '' }}">
+
+            <!-- 玩家勾选区域（仅无当前对局时显示） -->
+            <div id="player-selection-area" {% if current_progress %}style="display:none;"{% endif %}>
+                <h3>当前活跃玩家（{{ active_users|length }}人）</h3>
+                <div class="flex flex-col gap-2">
+                    {% for user in active_users %}
+                        <div class="list-item flex flex-start gap-2">
+                            <input type="checkbox" name="selected_user" value="{{ user.nickname }}" id="user-{{ user.nickname }}">
+                            <label for="user-{{ user.nickname }}" class="flex flex-start gap-2 align-items-center">
+                                <img src="{{ url_for('static', filename='uploads/' + user.avatar) if user.avatar != 'default_icon.png' else url_for('static', filename='default_icon.png') }}" alt="{{ user.nickname }}" class="avatar-sm">
+                                <span>{{ user.nickname }} - {{ user.dan }}{{ user.dan_pt }}</span>
+                            </label>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <!-- 开始对局按钮（仅选中4人时显示） -->
+                <div id="start-game-btn-area" style="margin-top:1.5rem; display:none;">
+                    <button type="button" id="start-game-btn" class="btn btn-primary">开始对局</button>
+                </div>
+            </div>
+
+            <!-- 录入素点（当前对局/开始对局后显示） -->
+            <div id="score-input-area" style="margin-top:1.5rem; display:{% if current_progress %}block{% else %}none{% endif %};">
+                <h3>对局座次 & 素点录入（四人总和必须为100000）</h3>
+                <div id="score-list" class="flex-col gap-3">
+                    {% if current_progress %}
+                        {% for player in current_progress.get_players() %}
+                            <div class="flex flex-start gap-2 align-items-center">
+                                <span style="font-weight: bold; width: 2rem; text-align: center;">{{ player.seat }}</span>
+                                <img src="{{ player.avatar }}" alt="{{ player.nickname }}" class="avatar-sm">
+                                <span>{{ player.nickname }}：</span>
+                                <input type="number" name="score_{{ player.nickname }}" id="score_{{ player.nickname }}"
+                                       placeholder="输入素点" min="-100000" max="200000" style="flex:1;"
+                                       oninput="calculateScoreTotal()">
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+                <div style="margin-top:1rem; font-size:1.2rem; text-align:center;">
+                    素点总和：<b id="score-total">0</b>
+                </div>
+                <div class="flex gap-2" style="margin-top:1rem;">
+                    <button type="button" id="dissolve-game-btn" class="btn btn-danger" data-progress-id="{{ current_progress.id if current_progress else '' }}">解散对局</button>
+                    <button type="submit" class="btn btn-success">确定录入并计算PT</button>
+                </div>
+            </div>
+        </form>
+
+        <!-- 进行中的对局列表（仅无当前对局时显示） -->
+        {% if ongoing_progress|length > 0 and not current_progress %}
+            <div class="ongoing-games" style="margin-top:2rem;">
+                <h3>正在进行中的对局</h3>
+                {% for progress in ongoing_progress %}
+                    <div class="list-item flex flex-col gap-2 p-2 border rounded mb-2"
+                         style="cursor: pointer; transition: background-color 0.2s;"
+                         onmouseover="this.style.backgroundColor='#f5f5f5'"
+                         onmouseout="this.style.backgroundColor='transparent'"
+                         onclick="window.location.href='{{ url_for('game_manage', progress_id=progress.id) }}'">
+                        <div class="flex gap-2">
+                            <span>创建时间：{{ progress.create_time.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mt-1">
+                            {% for player in progress.get_players() %}
+                                <div class="flex align-items-center gap-1">
+                                    <img src="{{ player.avatar }}" alt="{{ player.nickname }}" class="avatar-sm">
+                                    <span>{{ player.seat }}:{{ player.nickname }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- 对局结果展示 -->
+        {% if game_result %}
+            <div class="game-result">
+                <h3>本局对局结果</h3>
+                {% for res in game_result %}
+                    <div class="list-item flex flex-start gap-2">
+                        <span>第{{ res.rank }}位 | </span>
+                        <img src="{{ url_for('static', filename='uploads/' + res.avatar) if res.avatar != 'default_icon.png' else url_for('static', filename='default_icon.png') }}" alt="{{ res.nickname }}" class="avatar-sm">
+                        <span>{{ res.nickname }} | </span>
+                        <span class="{% if res.dan in ['初段','一段','二段'] %}dan-black{% elif res.dan in ['三段','四段','五段','六段'] %}dan-purple{% else %}dan-gold{% endif %}">{{ res.dan }}</span>
+                        <span class="{% if res.dan_pt >=0 %}pt-red{% else %}pt-green{% endif %}">{{ res.dan_pt }}</span> |
+                        <span>本局PT：{{ res.pt }} | </span>
+                        <span>积分：{{ res.melon_count }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <a href="{{ url_for('main_index') }}" class="btn btn-secondary" style="margin-top:1rem;">返回首页</a>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script>
+        // 全局变量
+        let selectedPlayers = [];
+        const seatNames = ['东', '南', '西', '北'];
+
+        // 1. 监听复选框变化，控制开始对局按钮显示
+        const checkboxes = document.querySelectorAll("[name='selected_user']");
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener("change", updateSelectedPlayers);
+        });
+
+        // 更新选中玩家列表
+        function updateSelectedPlayers() {
+            selectedPlayers = Array.from(checkboxes)
+                .filter(checkbox => checkbox.checked)
+                .map(checkbox => checkbox.value);
+
+            const startBtnArea = document.getElementById('start-game-btn-area');
+            startBtnArea.style.display = selectedPlayers.length === 4 ? 'block' : 'none';
+            calculateScoreTotal();
+        }
+
+        // 2. 开始对局按钮点击事件（请求后端创建对局）
+        document.getElementById('start-game-btn')?.addEventListener('click', async function() {
+            if (selectedPlayers.length !== 4) return;
+
+            try {
+                const res = await fetch("{{ url_for('create_game_progress') }}", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ selected_nicks: selectedPlayers })
+                });
+
+                const data = await res.json();
+                if (data.code === 200) {
+                    // 跳转到该对局的录入页面
+                    window.location.href = `${window.location.pathname}?progress_id=${data.data.progress_id}`;
+                } else {
+                    alert(data.msg);
+                }
+            } catch (e) {
+                alert("创建对局失败：" + e.message);
+            }
+        });
+
+        // 3. 解散对局按钮点击事件
+        document.getElementById('dissolve-game-btn')?.addEventListener('click', async function() {
+            const progressId = this.dataset.progressId;
+            if (!progressId || !confirm("确定要解散该对局吗？")) return;
+
+            try {
+                const res = await fetch(`{{ url_for('dissolve_game_progress', progress_id='') }}${progressId}`, {
+                    method: "POST"
+                });
+
+                const data = await res.json();
+                if (data.code === 200) {
+                    window.location.href = "{{ url_for('game_manage') }}";
+                } else {
+                    alert(data.msg);
+                }
+            } catch (e) {
+                alert("解散对局失败：" + e.message);
+            }
+        });
+
+        // 4. 计算素点总和
+        function calculateScoreTotal() {
+            let total = 0;
+            // 如果是录入界面，计算已输入的素点总和
+            if (document.getElementById('score-input-area').style.display === 'block') {
+                const scoreInputs = document.querySelectorAll("[name^='score_']");
+                scoreInputs.forEach(input => {
+                    total += Number(input.value) || 0;
+                });
+            }
+            document.getElementById('score-total').textContent = total;
+        }
+
+        // 初始化计算总和
+        calculateScoreTotal();
+    </script>
+</body>
+</html>
